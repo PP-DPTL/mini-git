@@ -36,4 +36,8 @@ public class Node {
         return color;
     }
 
+    public boolean isRed() {
+        return color == RED;
+    }
+
 }

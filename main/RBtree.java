@@ -111,27 +111,6 @@ public class RBtree {
         return new Node(h.getKey(), h.getValue(), l, r, !h.getColor());
     }
 
-    // Makes sure h.left or one of its children is red (used when going left in remove).
-    private Node moveRedLeft(Node h) {
-        h = flipColors(h);
-        if (isRed(h.getRight().getLeft())) {
-            h = withRight(h, rotateRight(h.getRight()));
-            h = rotateLeft(h);
-            h = flipColors(h);
-        }
-        return h;
-    }
-
-    // Makes sure h.right or one of its children is red (used when going right in remove).
-    private Node moveRedRight(Node h) {
-        h = flipColors(h);
-        if (isRed(h.getLeft().getLeft())) {
-            h = rotateRight(h);
-            h = flipColors(h);
-        }
-        return h;
-    }
-
     // ---------------------------------------------------------------------
     // Small "copy with one thing changed" helpers.
     // ---------------------------------------------------------------------
