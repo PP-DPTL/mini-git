@@ -1,9 +1,7 @@
+import java.util.Map;
 
 interface IController {
     void gitInit();
-    void pull();
-    //void push(GitObject object); //uses tree add.
-    void commit(String message); 
-    void merge();
+    void commit(String message, String author, Map<String, String> files);
 
 }
