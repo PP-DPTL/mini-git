@@ -22,3 +22,13 @@ run = "mvn compile"
 [tasks.clean]
 description = "Clean the project"
 run = "mvn clean"
+
+[tasks.format-check]
+description = "Check code formatting"
+run = "mvn spotless:check"
+
+[tasks.format]
+description = "Format the code"
+run = "mvn spotless:apply"
+
+

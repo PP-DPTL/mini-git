@@ -2,18 +2,17 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import org.junit.jupiter.api.Test;
 
+import org.junit.jupiter.api.Test;
 
 class BlobTest {
     @Test
-    void sameContentsGiveSameId(){
+    void sameContentsGiveSameId() {
         Blob a = new Blob("Hello, World!");
         Blob b = new Blob("Hello, World!");
         assertEquals(a.getId(), b.getId());
         assertEquals(a, b);
-        assertNotSame(a,b);
-
+        assertNotSame(a, b);
     }
 
     @Test
@@ -39,5 +38,4 @@ class BlobTest {
     void getContentsReturnsContents() {
         assertEquals("hello", new Blob("hello").getContents());
     }
-
 }

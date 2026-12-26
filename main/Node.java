@@ -2,7 +2,7 @@ public class Node {
     public static final boolean RED = true;
     public static final boolean BLACK = false;
 
-    private final String key;    // the file path
+    private final String key; // the file path
     private final Blob value;
     private final Node left;
     private final Node right;
@@ -15,15 +15,15 @@ public class Node {
         this.right = right;
         this.color = color;
     }
-    
+
     public String getKey() {
         return key;
     }
-    
+
     public Blob getValue() {
         return value;
     }
-    
+
     public Node getLeft() {
         return left;
     }
@@ -39,5 +39,4 @@ public class Node {
     public boolean isRed() {
         return color == RED;
     }
-
 }
