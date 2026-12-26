@@ -9,3 +9,16 @@ run = "mvn test"
 [tasks.build]
 description = "Compile, test, and package the project"
 run = "mvn package"
+
+[tasks.run]
+description = "Compile and run the Main demo"
+depends = ["compile"]
+run = "java -cp target/classes Main"
+
+[tasks.compile]
+description = "Compile the project"
+run = "mvn compile"
+
+[tasks.clean]
+description = "Clean the project"
+run = "mvn clean"
