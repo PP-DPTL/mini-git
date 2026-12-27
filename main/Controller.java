@@ -7,8 +7,8 @@ import java.util.Map;
 class Controller implements IController {
 
     private final RBtree tree = new RBtree();
-    private Commit lastCommit;  // newest commit, null while the repository is empty
-    private Node currentRoot;   // root of the newest tree, null while the repository is empty
+    private Commit lastCommit; // newest commit, null while the repository is empty
+    private Node currentRoot; // root of the newest tree, null while the repository is empty
 
     Controller() {
         gitInit();
@@ -22,7 +22,7 @@ class Controller implements IController {
     }
 
     // files: path -> contents of every file that changed in this commit.
-    
+
     public void commit(String message, String author, Map<String, String> files) {
         if (files.isEmpty()) {
             throw new IllegalArgumentException("A commit needs at least one changed file");
@@ -33,8 +33,8 @@ class Controller implements IController {
             add(path, blob);
         }
         Commit parent = lastCommit;
-        lastCommit = new Commit(makeId(message, author), message, author,
-                System.currentTimeMillis(), parent, currentRoot);
+        lastCommit =
+                new Commit(makeId(message, author), message, author, System.currentTimeMillis(), parent, currentRoot);
     }
 
     // Puts one blob in the tree. put returns a new root and never changes old nodes,

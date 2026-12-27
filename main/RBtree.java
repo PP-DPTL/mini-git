@@ -60,14 +60,14 @@ public class RBtree {
         int cmp = path.compareTo(h.getKey());
         if (cmp < 0) {
             Node newLeft = put0(h.getLeft(), path, blob);
-            if (newLeft == h.getLeft()) return h;      // nothing changed below
+            if (newLeft == h.getLeft()) return h; // nothing changed below
             h = withLeft(h, newLeft);
         } else if (cmp > 0) {
             Node newRight = put0(h.getRight(), path, blob);
-            if (newRight == h.getRight()) return h;    // nothing changed below
+            if (newRight == h.getRight()) return h; // nothing changed below
             h = withRight(h, newRight);
         } else {
-            if (h.getValue().equals(blob)) return h;   // same contents: reuse
+            if (h.getValue().equals(blob)) return h; // same contents: reuse
             return new Node(h.getKey(), blob, h.getLeft(), h.getRight(), h.getColor());
         }
 
@@ -80,9 +80,9 @@ public class RBtree {
 
     // Fixes the red-black rules at h on the way back up.
     private Node balance(Node h) {
-        if (isRed(h.getRight()) && !isRed(h.getLeft()))            h = rotateLeft(h);   // rule 1
-        if (isRed(h.getLeft()) && isRed(h.getLeft().getLeft()))    h = rotateRight(h);  // rule 2
-        if (isRed(h.getLeft()) && isRed(h.getRight()))             h = flipColors(h);   // split
+        if (isRed(h.getRight()) && !isRed(h.getLeft())) h = rotateLeft(h); // rule 1
+        if (isRed(h.getLeft()) && isRed(h.getLeft().getLeft())) h = rotateRight(h); // rule 2
+        if (isRed(h.getLeft()) && isRed(h.getRight())) h = flipColors(h); // split
         return h;
     }
 
