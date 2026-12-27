@@ -63,4 +63,45 @@ class Controller implements IController {
         String text = message + author + parentId + System.nanoTime();
         return Integer.toHexString(text.hashCode());
     }
+
+    // Compares two commits. Returns lines like "added a.txt", "removed b.txt", "modified c.txt".
+    // older may be null (first commit): then every file shows as added.
+    public List<String> diff(Commit older, Commit newer) {
+        Node oldRoot = (older == null) ? null : older.getRoot();
+        Node newRoot = (newer == null) ? null : newer.getRoot();
+        List<String> result = new ArrayList<>();
+        findRemovedAndModified(oldRoot, newRoot, result);
+        findAdded(oldRoot, newRoot, result);
+        return result;
+    }
+
+    // Walk the old tree, look each key up in the new tree.
+    private void findRemovedAndModified(Node a, Node newRoot, List<String> result) {
+        if (a == null) return;
+
+        Node other = tree.getNode(newRoot, a.getKey());
+        if (other == a) return;   // same object in memory: whole subtree shared, stop
+
+        if (other == null) {
+            result.add("removed " + a.getKey());
+        } else if (!a.getValue().equals(other.getValue())) {
+            result.add("modified " + a.getKey());
+        }
+        findRemovedAndModified(a.getLeft(), newRoot, result);
+        findRemovedAndModified(a.getRight(), newRoot, result);
+    }
+
+    // Walk the new tree, report keys that are missing from the old tree.
+    private void findAdded(Node oldRoot, Node b, List<String> result) {
+        if (b == null) return;
+
+        Node other = tree.getNode(oldRoot, b.getKey());
+        if (other == b) return;   // same object in memory: whole subtree shared, stop
+
+        if (other == null) {
+            result.add("added " + b.getKey());
+        }
+        findAdded(oldRoot, b.getLeft(), result);
+        findAdded(oldRoot, b.getRight(), result);
+    }
 }
