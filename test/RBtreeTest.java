@@ -3,6 +3,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
+
 import org.junit.jupiter.api.Test;
 
 class RBtreeTest {
@@ -11,14 +12,14 @@ class RBtreeTest {
     @Test
     void getReturnsWhatWasPut() {
         Node root = tree.put(null, "a.txt", new Blob("hello"));
-        assertEquals(new Blob("hello"), tree.get(root,"a.txt"));
+        assertEquals(new Blob("hello"), tree.get(root, "a.txt"));
     }
-    
+
     @Test
     void getOnEmptyTreeReturnsNull() {
         assertNull(tree.get(null, "a.txt"));
     }
-    
+
     @Test
     void getMissingPathReturnsNull() {
         Node root = tree.put(null, "a.txt", new Blob("hello"));
@@ -55,7 +56,8 @@ class RBtreeTest {
         Node again = tree.put(root, "a.txt", new Blob("hello"));
         assertSame(root, again);
     }
-        @Test
+
+    @Test
     void manyAscendingInsertsAreAllFound() {
         Node root = null;
         for (int i = 0; i < 1000; i++) {
