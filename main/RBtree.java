@@ -18,9 +18,8 @@ public class RBtree {
     // ---------------------------------------------------------------------
     // get
     // ---------------------------------------------------------------------
-    // get(root, desktop/readme.txt)
-    // Returns the Blob stored at path, or null if the path is not in the tree.
-    public Blob get(Node root, String path) {
+    // Returns the Node stored at path, or null if the path is not in the tree.
+    public Node getNode(Node root, String path) {
         Node node = root;
         while (node != null) {
             int cmp = path.compareTo(node.getKey());
@@ -29,12 +28,17 @@ public class RBtree {
             } else if (cmp > 0) {
                 node = node.getRight();
             } else {
-                return node.getValue();
+                return node;
             }
         }
         return null;
     }
 
+    // Returns the Blob stored at path, or null if the path is not in the tree.
+    public Blob get(Node root, String path) {
+        Node node = getNode(root, path);
+        return (node == null) ? null : node.getValue();
+    }
     // ---------------------------------------------------------------------
     // put
     // ---------------------------------------------------------------------
