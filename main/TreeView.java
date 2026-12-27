@@ -1,121 +1,218 @@
 import javax.swing.JFrame;
 import javax.swing.JPanel;
-import javax.swing.JScrollPane;
 import javax.swing.SwingUtilities;
+import java.awt.BasicStroke;
 import java.awt.Color;
-import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.FontMetrics;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.Point;
 import java.awt.RenderingHints;
+import java.awt.event.MouseEvent;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.IdentityHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
 // Opens a window that draws the tree of each commit, one below the other.
 // Outline color: green = the very same Node object as in the previous commit (shared),
 //                orange = a new copy made for this commit.
+// The picture always fits the window: the more nodes, the smaller everything is drawn.
+// Hover over a node to see its name. showCollapsed() folds shared subtrees into one box.
 public class TreeView extends JPanel {
 
-    private static final int GAP_X = 70, GAP_Y = 70, RADIUS = 24;
+    // Sizes at 100% zoom. Everything shrinks from here when the tree is big.
+    private static final int IDEAL_GAP = 70, IDEAL_RADIUS = 24;
+    private static final int HEADER = 60, ROW_TITLE = 30; // fixed pixels that never shrink
     private static final Color SHARED = new Color(29, 158, 117);
     private static final Color NEW = new Color(232, 131, 42);
 
     private final String info;
-    private final Commit[] commits;
+    private final List<Row> rows = new ArrayList<>();
+    private final List<Dot> dots = new ArrayList<>();     // what is on screen now (for tooltips)
 
-    TreeView(String info, Commit... commits) {
-        this.info = info;
-        this.commits = commits;
-        setBackground(Color.WHITE);
-        int width = 200, height = 60;
-        for (Commit c : commits) {
-            width = Math.max(width, count(c.getRoot()) * GAP_X + 40);
-            height += rowHeight(c);
+    // One commit, laid out on a grid (column, level) before any scaling.
+    private static class Row {
+        final Commit commit;
+        final Set<Node> previous;                          // every node of the previous commit
+        final Map<Node, Point> grid = new IdentityHashMap<>();
+        final Map<Node, Integer> folded = new IdentityHashMap<>(); // node -> size of its shared subtree
+        int columns = 0, levels = 0;
+
+        Row(Commit commit, Set<Node> previous) {
+            this.commit = commit;
+            this.previous = previous;
         }
-        setPreferredSize(new Dimension(width, height));
     }
 
-    // Call this from Main: TreeView.show("diff: ...", first, second);
+    private record Dot(int x, int y, int radius, String label) {}
+
+    TreeView(String info, boolean collapse, Commit... commits) {
+        this.info = info;
+        Set<Node> previous = identitySet();
+        for (Commit c : commits) {
+            Row row = new Row(c, previous);
+            layout(c.getRoot(), 0, row, collapse);
+            rows.add(row);
+            previous = identitySet();
+            collect(c.getRoot(), previous);
+        }
+        setBackground(Color.WHITE);
+        setToolTipText("");   // turns tooltips on; the text comes from getToolTipText(MouseEvent)
+    }
+
+    // Call this from the program: TreeView.show("diff: ...", first, second);
     public static void show(String info, Commit... commits) {
+        open(info, false, commits);
+    }
+
+    // Same, but a subtree shared with the previous commit is drawn as ONE box with its size.
+    public static void showCollapsed(String info, Commit... commits) {
+        open(info, true, commits);
+    }
+
+    private static void open(String info, boolean collapse, Commit... commits) {
         SwingUtilities.invokeLater(() -> {
             JFrame frame = new JFrame("Commit trees");
-            frame.add(new JScrollPane(new TreeView(info, commits)));
-            frame.setSize(900, 650);
+            frame.add(new TreeView(info, collapse, commits));
+            frame.setSize(1000, 700);
             frame.setLocationRelativeTo(null);
-            frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+            frame.setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
             frame.setVisible(true);
         });
     }
 
+    // ---------------------------------------------------------------------
+    // Layout (grid units, no pixels yet)
+    // ---------------------------------------------------------------------
+
+    // In-order: the left subtree gets the columns first, so every key sits in sorted order.
+    private void layout(Node n, int level, Row row, boolean collapse) {
+        if (n == null) return;
+        row.levels = Math.max(row.levels, level + 1);
+
+        int size = count(n);
+        if (collapse && size > 1 && row.previous.contains(n)) {
+            row.grid.put(n, new Point(row.columns++, level));   // one box, nothing below it
+            row.folded.put(n, size);
+            return;
+        }
+        layout(n.getLeft(), level + 1, row, collapse);
+        row.grid.put(n, new Point(row.columns++, level));
+        layout(n.getRight(), level + 1, row, collapse);
+    }
+
+    // ---------------------------------------------------------------------
+    // Painting
+    // ---------------------------------------------------------------------
+
     @Override
     protected void paintComponent(Graphics g0) {
         super.paintComponent(g0);
+        dots.clear();
         Graphics2D g = (Graphics2D) g0;
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+
+        // Vertical spacing is shared by all rows: the more levels in total, the tighter.
+        int allLevels = 0;
+        for (Row r : rows) allLevels += r.levels;
+        double fixedHeight = HEADER + rows.size() * ROW_TITLE;
+        double scaleH = (getHeight() - fixedHeight) / (allLevels * IDEAL_GAP + rows.size() * IDEAL_RADIUS);
+        int gapY = Math.max(6, (int) (IDEAL_GAP * Math.min(1.0, scaleH)));
 
         g.setColor(Color.BLACK);
         g.setFont(new Font("SansSerif", Font.BOLD, 14));
         g.drawString(info, 10, 22);
         legend(g, 10, 40);
 
-        Set<Node> previous = identitySet();
-        int y0 = 60;
-        for (Commit c : commits) {
+        int top = HEADER;
+        for (Row row : rows) {
+            // Horizontal spacing is per row: each tree is stretched or shrunk to fill the width.
+            double scaleW = (getWidth() - 40.0) / (row.columns * IDEAL_GAP);
+            int gapX = Math.max(3, (int) (IDEAL_GAP * Math.min(1.0, scaleW)));
+            int radius = (int) Math.max(2, Math.min(IDEAL_RADIUS, 0.34 * Math.min(gapX, gapY)));
+
             g.setColor(Color.BLACK);
             g.setFont(new Font("SansSerif", Font.BOLD, 14));
-            g.drawString("Commit: " + c.getMessage(), 10, y0 + 15);
+            g.drawString("Commit: " + row.commit.getMessage(), 10, top + 15);
 
-            Map<Node, Point> pos = new IdentityHashMap<>();
-            layout(c.getRoot(), 0, new int[]{0}, y0 + 55, pos);
-            drawEdges(g, pos);
-            drawNodes(g, pos, previous);
+            int level0 = top + ROW_TITLE + radius;           // y of the root
+            Map<Node, Point> px = new IdentityHashMap<>();
+            for (Map.Entry<Node, Point> e : row.grid.entrySet()) {
+                Point cell = e.getValue();
+                px.put(e.getKey(), new Point(20 + radius + cell.x * gapX, level0 + cell.y * gapY));
+            }
+            drawEdges(g, row, px);
+            drawNodes(g, row, px, radius);
 
-            previous = identitySet();
-            previous.addAll(pos.keySet());
-            y0 += rowHeight(c);
+            top += ROW_TITLE + row.levels * gapY + radius;
         }
     }
 
-    // In-order: the left subtree gets the x positions first, so every key sits in sorted order.
-    private void layout(Node n, int depth, int[] counter, int top, Map<Node, Point> pos) {
-        if (n == null) return;
-        layout(n.getLeft(), depth + 1, counter, top, pos);
-        pos.put(n, new Point(40 + counter[0]++ * GAP_X, top + depth * GAP_Y));
-        layout(n.getRight(), depth + 1, counter, top, pos);
-    }
-
     // Lines first, circles after, so a line never crosses a circle.
-    private void drawEdges(Graphics2D g, Map<Node, Point> pos) {
+    private void drawEdges(Graphics2D g, Row row, Map<Node, Point> px) {
         g.setColor(Color.GRAY);
-        for (Map.Entry<Node, Point> e : pos.entrySet()) {
+        g.setStroke(new BasicStroke(1));
+        for (Map.Entry<Node, Point> e : px.entrySet()) {
+            if (row.folded.containsKey(e.getKey())) continue;   // nothing drawn below a folded box
             for (Node child : new Node[]{e.getKey().getLeft(), e.getKey().getRight()}) {
-                if (child == null) continue;
-                Point a = e.getValue(), b = pos.get(child);
-                g.drawLine(a.x, a.y, b.x, b.y);
+                Point b = (child == null) ? null : px.get(child);
+                if (b != null) g.drawLine(e.getValue().x, e.getValue().y, b.x, b.y);
             }
         }
     }
 
-    private void drawNodes(Graphics2D g, Map<Node, Point> pos, Set<Node> previous) {
-        g.setFont(new Font("SansSerif", Font.PLAIN, 12));
-        FontMetrics fm = g.getFontMetrics();
-        for (Map.Entry<Node, Point> e : pos.entrySet()) {
+    private void drawNodes(Graphics2D g, Row row, Map<Node, Point> px, int radius) {
+        BasicStroke outline = new BasicStroke(Math.max(1.5f, 4f * radius / IDEAL_RADIUS));
+
+        for (Map.Entry<Node, Point> e : px.entrySet()) {
             Node n = e.getKey();
             Point p = e.getValue();
-            g.setColor(n.isRed() ? new Color(208, 48, 48) : new Color(34, 34, 34));
-            g.fillOval(p.x - RADIUS, p.y - RADIUS, 2 * RADIUS, 2 * RADIUS);
-            g.setStroke(new java.awt.BasicStroke(4));
-            g.setColor(previous.contains(n) ? SHARED : NEW);
-            g.drawOval(p.x - RADIUS, p.y - RADIUS, 2 * RADIUS, 2 * RADIUS);
-            g.setStroke(new java.awt.BasicStroke(1));
-            g.setColor(Color.WHITE);
-            g.drawString(n.getKey(), p.x - fm.stringWidth(n.getKey()) / 2, p.y + fm.getAscent() / 2 - 1);
+            boolean shared = row.previous.contains(n);
+            Integer foldedSize = row.folded.get(n);
+
+            String text;
+            if (foldedSize != null) {
+                text = String.valueOf(foldedSize);
+                g.setColor(SHARED);                               // a box, so it looks different from a node
+                g.fillRoundRect(p.x - radius, p.y - radius, 2 * radius, 2 * radius, 8, 8);
+            } else {
+                text = n.getKey();
+                g.setColor(n.isRed() ? new Color(208, 48, 48) : new Color(34, 34, 34));
+                g.fillOval(p.x - radius, p.y - radius, 2 * radius, 2 * radius);
+                g.setStroke(outline);
+                g.setColor(shared ? SHARED : NEW);
+                g.drawOval(p.x - radius, p.y - radius, 2 * radius, 2 * radius);
+            }
+
+            for (int size : new int[]{12, 10, 9}) {                // shrink the text a little before giving up
+                Font font = new Font("SansSerif", Font.PLAIN, size);
+                FontMetrics fm = g.getFontMetrics(font);
+                String fitted = fit(text, fm, 2 * radius - 6);
+                if (fitted != null) {
+                    g.setFont(font);
+                    g.setColor(Color.WHITE);
+                    g.drawString(fitted, p.x - fm.stringWidth(fitted) / 2, p.y + fm.getAscent() / 2 - 1);
+                    break;
+                }
+            }                                                      // no size fits: hover to see the name
+
+            String tip = n.getKey() + (shared ? " (shared)" : " (new copy)")
+                    + (foldedSize != null ? ", with " + (foldedSize - 1) + " more shared node(s) below" : "");
+            dots.add(new Dot(p.x, p.y, radius, tip));
         }
+    }
+
+    // The text if it fits, else the text without ".txt", else null.
+    private static String fit(String text, FontMetrics fm, int maxWidth) {
+        if (fm.stringWidth(text) <= maxWidth) return text;
+        int dot = text.lastIndexOf('.');
+        if (dot > 0 && fm.stringWidth(text.substring(0, dot)) <= maxWidth) return text.substring(0, dot);
+        return null;
     }
 
     private void legend(Graphics2D g, int x, int y) {
@@ -130,19 +227,31 @@ public class TreeView extends JPanel {
         g.drawString("new copy", x + 298, y);
     }
 
+    // Hover text: finds the node under the mouse.
+    @Override
+    public String getToolTipText(MouseEvent e) {
+        for (Dot d : dots) {
+            if (Math.hypot(e.getX() - d.x(), e.getY() - d.y()) <= Math.max(d.radius(), 5)) return d.label();
+        }
+        return null;
+    }
+
+    // ---------------------------------------------------------------------
+    // Helpers
+    // ---------------------------------------------------------------------
+
     private static Set<Node> identitySet() {
         return Collections.newSetFromMap(new IdentityHashMap<>());
     }
 
+    private static void collect(Node n, Set<Node> into) {
+        if (n == null) return;
+        into.add(n);
+        collect(n.getLeft(), into);
+        collect(n.getRight(), into);
+    }
+
     private static int count(Node n) {
         return n == null ? 0 : 1 + count(n.getLeft()) + count(n.getRight());
-    }
-
-    private static int depth(Node n) {
-        return n == null ? 0 : 1 + Math.max(depth(n.getLeft()), depth(n.getRight()));
-    }
-
-    private static int rowHeight(Commit c) {
-        return depth(c.getRoot()) * GAP_Y + 90;
     }
 }
