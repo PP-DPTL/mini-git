@@ -13,12 +13,14 @@
 // Together these keep the tree balanced: depth is at most ~2 * log2(n).
 //
 // The class has no fields: it is just a toolbox of algorithms (see the diagram).
-public class RBtree {
+// It implements PersistentMap, the abstract signature the rest of the project uses.
+public class RBtree implements PersistentMap {
 
     // ---------------------------------------------------------------------
     // get
     // ---------------------------------------------------------------------
     // Returns the Node stored at path, or null if the path is not in the tree.
+    @Override
     public Node getNode(Node root, String path) {
         Node node = root;
         while (node != null) {
@@ -35,6 +37,7 @@ public class RBtree {
     }
 
     // Returns the Blob stored at path, or null if the path is not in the tree.
+    @Override
     public Blob get(Node root, String path) {
         Node node = getNode(root, path);
         return (node == null) ? null : node.getValue();
@@ -46,6 +49,7 @@ public class RBtree {
     // Adds or replaces path -> blob. Returns the new root.
     // If nothing actually changes (same blob already stored), the SAME root
     // object is returned, so an unchanged commit can share the whole tree.
+    @Override
     public Node put(Node root, String path, Blob blob) {
         Node newRoot = put0(root, path, blob);
         return makeBlack(newRoot);
